@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ZENTRIX 3D ASIC MINER</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; user-select: none; }
+  body { background: #0b0f17; color: #fff; overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #101622; border-bottom: 1px solid #1e2a40; z-index: 10; height: 64px; gap: 8px; }
+  .user { font-size: 12px; color: #8fa3c4; font-weight: 700; }
+  .bal { font-size: 18px; font-weight: 800; color: #55f085; }
+  .top-btns { display: flex; gap: 6px; }
+  .shop-btn { background: linear-gradient(135deg, #3b82f6, #8b5cf6); padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer; }
+  .pr-btn { background: linear-gradient(135deg, #f59e0b, #d97706); padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer; }
+  #canvas-wrap { flex: 1; position: relative; touch-action: none; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .hint { position: absolute; top: 10px; width: 100%; text-align: center; font-size: 12px; color: #7a8ba8; pointer-events: none; z-index: 5; }
+  .hud { background: #101622; padding: 12px; border-top: 1px solid #1e2a40; display: flex; flex-direction: column; gap: 8px; z-index: 10; }
+  .bars { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; text-align: center; }
+  .box { background: #161f30; padding: 8px; border-radius: 10px; }
+  .box span { display: block; font-size: 10px; color: #8fa3c4; }
+  .box b { font-size: 14px; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button { border: none; border-radius: 12px; padding: 12px; font-size: 13px; font-weight: 700; color: #fff; cursor: pointer; }
+  .btn-col { background: linear-gradient(135deg, #28a745, #20c997); }
+  .btn-fix { background: linear-gradient(135deg, #e03e52, #ff6b35); }
+  .btn-tog { background: #2563eb; }
+  .btn-tog.off { background: #475569; }
+  .btn-upg { background: linear-gradient(135deg, #6366f1, #8b5cf6); }
+  .modal { display: none; position: fixed; inset: 0; background: rgba(7,10,16,0.88); z-index: 50; align-items: center; justify-content: center; padding: 16px; }
+  .modal.open { display: flex; }
+  .m-card { background: #131b2b; border: 1px solid #2b3b59; border-radius: 16px; width: 100%; max-width: 390px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .m-head { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 16px; color: #60a5fa; }
+  .close-btn { background: #ef4444; color: #fff; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 800; cursor: pointer; }
+  .boost-item { background: #1a2438; padding: 10px 12px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .boost-item h4 { font-size: 13px; margin-bottom: 2px; }
+  .boost-item p { font-size: 11px; color: #8fa3c4; }
+  .b-buy { background: #2563eb; padding: 8px 12px; border-radius: 8px; font-size: 12px; white-space: nowrap; }
+  .b-buy.owned { background: #2e3b52; color: #8fa3c4; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div><div class="user" id="tg-user">LORD  ZENTRIX</div><div class="bal"> $<span id="money">500</span></div></div>
+  <div class="top-btns">
+    <div class="pr-btn" onclick="togglePrinters(true)"> Майнеры</div>
+    <div class="shop-btn" onclick="toggleShop(true)"> Бусты</div>
+  </div>
+</div>
+<div id="canvas-wrap">
+  <div class="hint">Крути 3D-ASIC мышкой или пальцем  Следи за температурой и кулерами!</div>
+  <canvas id="c3d"></canvas>
+</div>
+<div class="hud">
+  <div class="bars">
+    <div class="box"><span>НАМАЙНЕНО</span><b id="stored">$0</b></div>
+    <div class="box"><span>ТЕМПЕРАТУРА</span><b id="temp" style="color:#55f085">30C</b></div>
+    <div class="box"><span>ПИТАНИЕ / КУЛЕР</span><b id="stat">100%  ОК</b></div>
+  </div>
+  <div class="btns">
+    <button class="btn-col" onclick="collectMoney()">Собрать доход</button>
+    <button class="btn-fix" onclick="repairPrinter()">Ремонт + Заряд ($200)</button>
+    <button class="btn-tog" id="btn-tog" onclick="togglePower()"> Майнер: ВКЛ</button>
+    <button class="btn-upg" onclick="upgradePrinter()">Разгон (Ур. <span id="lvl">1</span>)  $<span id="upgCost">400</span></button>
+  </div>
+</div>
+<div class="modal" id="pr-modal" onclick="if(event.target===this) togglePrinters(false)">
+  <div class="m-card">
+    <div class="m-head" style="color:#fbbf24"><span> МАГАЗИН ASIC-МАЙНЕРОВ</span><div class="close-btn" onclick="togglePrinters(false)"> Закрыть</div></div>
+    <div class="boost-item"><div><h4 style="color:#38bdf8">1. Базовый (ZENTRIX S1)</h4><p>1 кулер + шлейфы  Доход $15/сек</p></div><button class="b-buy" onclick="buyPrinter(0, 500)">$500</button></div>
+    <div class="boost-item"><div><h4 style="color:#a3e635">2. Средний (ZENTRIX M2)</h4><p>С верхним БП  Доход $45/сек</p></div><button class="b-buy" onclick="buyPrinter(1, 2500)">$2,500</button></div>
+    <div class="boost-item"><div><h4 style="color:#f59e0b">3. Продвинутый (ZENTRIX PRO X3)</h4><p>2 больших + 3 боковых кулера  $120/сек</p></div><button class="b-buy" onclick="buyPrinter(2, 10000)">$10,000</button></div>
+  </div>
+</div>
+<div class="modal" id="shop-modal" onclick="if(event.target===this) toggleShop(false)">
+  <div class="m-card">
+    <div class="m-head"><span> МАГАЗИН БУСТОВ</span><div class="close-btn" onclick="toggleShop(false)"> Закрыть</div></div>
+    <div class="boost-item"><div><h4> Иммерсионное охлаждение</h4><p>Нагрев при поломке кулера в 2 раза медленнее</p></div><button class="b-buy" id="b-cool" onclick="buyBoost('cool', 2)">2 </button></div>
+    <div class="boost-item"><div><h4> Разгон чипов x2</h4><p>Удваивает добычу со всех майнеров</p></div><button class="b-buy" id="b-x2" onclick="buyBoost('x2', 2)">2 </button></div>
+    <div class="boost-item"><div><h4> Защита блока питания</h4><p>Спасает майнер от сгорания при 100C</p></div><button class="b-buy" id="b-ins" onclick="buyBoost('ins', 2)">2 </button></div>
+  </div>
+</div>
+<script>
+const TIERS = new Array(
+  { name: "БАЗОВЫЙ S1", accent: "#38bdf8", rate: 15, breakP: 0.05 },
+  { name: "СРЕДНИЙ M2", accent: "#a3e635", rate: 45, breakP: 0.03 },
+  { name: "ПРОДВИНУТЫЙ X3", accent: "#f59e0b", rate: 120, breakP: 0.01 }
+);
+let actx = null, fanGain = null;
+function initAudio() {
+  if (actx) return;
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  const buf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data.set([Math.random() * 2 - 1], i);
+  const src = actx.createBufferSource(); src.buffer = buf; src.loop = true;
+  const flt = actx.createBiquadFilter(); flt.type = "lowpass"; flt.frequency.value = 180;
+  fanGain = actx.createGain(); fanGain.gain.value = 0.04;
+  src.connect(flt); flt.connect(fanGain); fanGain.connect(actx.destination);
+  src.start();
+}
+function playTone(f1, f2, dur, type, vol) {
+  initAudio();
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(f1, actx.currentTime);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, actx.currentTime + dur);
+  g.gain.setValueAtTime(vol || 0.15, actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+  o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
+}
+window.addEventListener('pointerdown', initAudio, { once: true });
+let curTier = 0, money = 2000, stored = 0, temp = 30, bat = 100, broken = false, lvl = 1, isOn = true, destroyed = false;
+let boosts = { cool: false, x2: false, ins: false };
+let rotY = -0.58, rotX = 0.34, fanAng = 0, smokes = new Array();
+function saveGame() { localStorage.setItem('zentrix_asic_v2', JSON.stringify({ curTier, money, lvl, boosts, isOn, destroyed })); }
+function loadGame() {
+  try {
+    const d = JSON.parse(localStorage.getItem('zentrix_asic_v2') || 'null');
+    if (!d) return;
+    curTier = Math.min(2, d.curTier || 0); money = d.money ?? 2000; lvl = d.lvl || 1;
+    isOn = d.isOn ?? true; destroyed = d.destroyed ?? false;
+    if (d.boosts) boosts = d.boosts;
+    for (let k in boosts) if (boosts.hasOwnProperty(k) && boosts[k]) { const b = document.getElementById('b-' + k); if (b) { b.innerText = "КУПЛЕНО"; b.classList.add('owned'); } }
+  } catch(e) {}
+}
+const cvs = document.getElementById('c3d'); const ctx = cvs.getContext('2d');
+function resize() { cvs.width = window.innerWidth; cvs.height = Math.max(260, window.innerHeight - 235); }
+window.addEventListener('resize', resize); resize();
+let drag = false, px = 0, py = 0;
+cvs.addEventListener('pointerdown', e => { drag = true; px = e.clientX; py = e.clientY; });
+window.addEventListener('pointerup', () => drag = false);
+window.addEventListener('pointermove', e => {
+  if (!drag) return;
+  rotY += (e.clientX - px) * 0.012;
+  rotX = Math.max(-0.4, Math.min(1.0, rotX + (e.clientY - py) * 0.01));
+  px = e.clientX; py = e.clientY;
+});
+function proj(x, y, z) {
+  const cy = Math.cos(rotY), sy = Math.sin(rotY);
+  const cx = Math.cos(rotX), sx = Math.sin(rotX);
+  let x1 = x * cy - z * sy; let z1 = x * sy + z * cy;
+  let y2 = y * cx - z1 * sx; let z2 = y * sx + z1 * cx;
+  const sc = Math.min(cvs.width, cvs.height) * 1.45 / (z2 + 5.6);
+  return { x: cvs.width / 2 + x1 * sc, y: cvs.height / 2 + y2 * sc, z: z2, s: sc };
+}
+function drawQuad(pts, fill, stroke) {
+  ctx.beginPath(); ctx.moveTo(pts.at(0).x, pts.at(0).y);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts.at(i).x, pts.at(i).y);
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.6; ctx.stroke(); }
+}
+function drawBox(x1, y1, z1, x2, y2, z2, cTop, cFront, cSide) {
+  const v = new Array(
+    proj(x1,y1,z1), proj(x2,y1,z1), proj(x2,y2,z1), proj(x1,y2,z1),
+    proj(x1,y1,z2), proj(x2,y1,z2), proj(x2,y2,z2), proj(x1,y2,z2)
+  );
+  const faces = new Array(
+    { idx: new Array(0,1,5,4), col: cTop },
+    { idx: new Array(3,2,6,7), col: "#1e2533" },
+    { idx: new Array(4,5,6,7), col: cFront },
+    { idx: new Array(1,0,3,2), col: cFront },
+    { idx: new Array(5,1,2,6), col: cSide },
+    { idx: new Array(0,4,7,3), col: cSide }
+  );
+  faces.sort((a, b) => b.idx.reduce((s,i)=>s+v.at(i).z,0) - a.idx.reduce((s,i)=>s+v.at(i).z,0));
+  for (const f of faces) drawQuad(f.idx.map(i => v.at(i)), f.col, "rgba(15,23,42,0.45)");
+}
+function drawAsicFan(cx, cy, zPos, rad, glowCol) {
+  const segs = 24; const ring = new Array();
+  for (let i = 0; i < segs; i++) {
+    const a = (i / segs) * Math.PI * 2;
+    ring.push(proj(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad, zPos));
+  }
+  drawQuad(ring, "#0f172a", "#334155");
+  ctx.strokeStyle = broken ? "#ef4444" : (isOn ? glowCol : "#64748b"); ctx.lineWidth = 2.5;
+  for (let b = 0; b < 7; b++) {
+    const a = fanAng + (b * Math.PI * 2) / 7;
+    const p1 = proj(cx, cy, zPos + 0.01);
+    const p2 = proj(cx + Math.cos(a) * rad * 0.88, cy + Math.sin(a) * rad * 0.88, zPos + 0.01);
+    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+  }
+  ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.2;
+  for (let rMul = 0.4; rMul <= 0.92; rMul += 0.26) {
+    ctx.beginPath();
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const gp = proj(cx + Math.cos(a) * rad * rMul, cy + Math.sin(a) * rad * rMul, zPos + 0.02);
+      if (i === 0) ctx.moveTo(gp.x, gp.y); else ctx.lineTo(gp.x, gp.y);
+    }
+    ctx.stroke();
+  }
+  const g1 = proj(cx - rad, cy, zPos + 0.02), g2 = proj(cx + rad, cy, zPos + 0.02);
+  const g3 = proj(cx, cy - rad, zPos + 0.02), g4 = proj(cx, cy + rad, zPos + 0.02);
+  ctx.beginPath(); ctx.moveTo(g1.x, g1.y); ctx.lineTo(g2.x, g2.y); ctx.moveTo(g3.x, g3.y); ctx.lineTo(g4.x, g4.y); ctx.stroke();
+}
+function drawSideText(text, subText, xPos, yPos, z1, z2, accent) {
+  const pStart = proj(xPos, yPos, z1), pEnd = proj(xPos, yPos, z2);
+  let ang = Math.atan2(pEnd.y - pStart.y, pEnd.x - pStart.x);
+  if (Math.cos(ang) < 0) ang += Math.PI;
+  const mid = proj(xPos, yPos, (z1 + z2) * 0.5);
+  ctx.save(); ctx.translate(mid.x, mid.y); ctx.rotate(ang);
+  ctx.fillStyle = "#0f172a"; ctx.font = "bold " + Math.max(11, Math.floor(mid.s * 0.17)) + "px Segoe UI"; ctx.textAlign = "center";
+  ctx.fillText(text, 0, -4);
+  ctx.fillStyle = accent; ctx.font = "bold " + Math.max(9, Math.floor(mid.s * 0.12)) + "px Segoe UI";
+  ctx.fillText(subText, 0, 12);
+  ctx.restore();
+}
+function render3D() {
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+  if (destroyed) {
+    ctx.fillStyle = "#ef4444"; ctx.font = "bold 20px Segoe UI"; ctx.textAlign = "center";
+    ctx.fillText(" ASIC-МАЙНЕР СГОРЕЛ ОТ ПЕРЕГРЕВА!", cvs.width / 2, cvs.height / 2 - 14);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "14px Segoe UI";
+    ctx.fillText("Нажмите  Майнеры вверху, чтобы купить новый", cvs.width / 2, cvs.height / 2 + 16);
+    return;
+  }
+  const t = TIERS.at(curTier);
+  const frontInFront = proj(0, 0, 1.5).z < proj(0, 0, -1.5).z;
+  const rightInFront = proj(0.8, 0, 0).z < proj(-0.8, 0, 0).z;
+
+  function drawCables() {
+    for (let s = -0.35; s <= 0.35; s += 0.23) {
+      ctx.strokeStyle = "#fca5a5"; ctx.lineWidth = 4; ctx.beginPath();
+      const p1 = proj(s, -0.56, -0.9), p2 = proj(s, -0.98, -0.2), p3 = proj(s, -0.72, 0.2);
+      ctx.moveTo(p1.x, p1.y); ctx.quadraticCurveTo(p2.x, p2.y, p3.x, p3.y); ctx.stroke();
+    }
+  }
+
+  if (curTier === 0) {
+    if (frontInFront) {
+      drawBox(-0.62, -0.55, -1.35, 0.62, 0.62, 1.35, "#e2e8f0", "#cbd5e1", "#94a3b8");
+      drawBox(-0.56, -0.82, 0.15, 0.56, -0.55, 1.32, "#f8fafc", "#cbd5e1", "#94a3b8");
+      drawCables();
+      drawBox(-0.66, -0.58, 1.35, 0.66, 0.65, 1.55, "#1e293b", "#0f172a", "#1e293b");
+      drawAsicFan(0, 0.04, 1.56, 0.54, t.accent);
+    } else {
+      drawBox(-0.66, -0.58, 1.35, 0.66, 0.65, 1.55, "#1e293b", "#0f172a", "#1e293b");
+      drawBox(-0.62, -0.55, -1.35, 0.62, 0.62, 1.35, "#e2e8f0", "#cbd5e1", "#94a3b8");
+      drawBox(-0.56, -0.82, 0.15, 0.56, -0.55, 1.32, "#f8fafc", "#cbd5e1", "#94a3b8");
+      drawCables();
+    }
+    drawSideText(t.name, "LORD  Ур." + lvl + "  $" + Math.floor(stored), rightInFront ? 0.63 : -0.63, 0.05, 1.0, -1.0, "#0284c7");
+  } else if (curTier === 1) {
+    if (frontInFront) {
+      drawBox(-0.62, -0.45, -1.45, 0.62, 0.65, 1.45, "#f1f5f9", "#cbd5e1", "#94a3b8");
+      drawBox(-0.38, -0.88, -1.40, 0.38, -0.45, 0.75, "#e2e8f0", "#cbd5e1", "#94a3b8");
+      drawBox(-0.58, -0.75, 0.75, 0.58, -0.45, 1.42, "#cbd5e1", "#94a3b8", "#64748b");
+      drawBox(-0.66, -0.48, 1.45, 0.66, 0.68, 1.66, "#1e293b", "#0f172a", "#1e293b");
+      drawAsicFan(0, 0.10, 1.67, 0.52, t.accent);
+    } else {
+      drawBox(-0.66, -0.48, 1.45, 0.66, 0.68, 1.66, "#1e293b", "#0f172a", "#1e293b");
+      drawBox(-0.62, -0.45, -1.45, 0.62, 0.65, 1.45, "#f1f5f9", "#cbd5e1", "#94a3b8");
+      drawBox(-0.38, -0.88, -1.40, 0.38, -0.45, 0.75, "#e2e8f0", "#cbd5e1", "#94a3b8");
+      drawBox(-0.58, -0.75, 0.75, 0.58, -0.45, 1.42, "#cbd5e1", "#94a3b8", "#64748b");
+    }
+    drawSideText(t.name, "LORD  Ур." + lvl + "  $" + Math.floor(stored), rightInFront ? 0.63 : -0.63, 0.12, 1.1, -1.1, "#4d7c0f");
+  } else {
+    if (frontInFront) {
+      drawBox(-0.78, -0.88, -1.25, 0.25, 0.88, 1.25, "#e2e8f0", "#cbd5e1", "#94a3b8");
+      drawBox(0.25, -0.88, -1.25, 0.78, 0.88, 1.25, "#f8fafc", "#e2e8f0", "#cbd5e1");
+      drawBox(-0.82, -0.90, 1.25, 0.24, 0.90, 1.48, "#1e293b", "#0f172a", "#1e293b");
+      drawAsicFan(-0.29, -0.42, 1.49, 0.40, t.accent);
+      drawAsicFan(-0.29, 0.44, 1.49, 0.40, t.accent);
+      drawAsicFan(0.52, -0.45, 1.26, 0.20, t.accent);
+      drawAsicFan(0.52, 0.0, 1.26, 0.20, t.accent);
+      drawAsicFan(0.52, 0.45, 1.26, 0.20, t.accent);
+    } else {
+      drawBox(-0.82, -0.90, 1.25, 0.24, 0.90, 1.48, "#1e293b", "#0f172a", "#1e293b");
+      drawBox(-0.78, -0.88, -1.25, 0.25, 0.88, 1.25, "#e2e8f0", "#cbd5e1", "#94a3b8");
+      drawBox(0.25, -0.88, -1.25, 0.78, 0.88, 1.25, "#f8fafc", "#e2e8f0", "#cbd5e1");
+    }
+    drawSideText(t.name, "LORD  Ур." + lvl + "  $" + Math.floor(stored), rightInFront ? 0.79 : -0.79, 0.0, 1.0, -1.0, "#b45309");
+  }
+
+  for (let i = smokes.length - 1; i >= 0; i--) {
+    const s = smokes.at(i); s.y -= 0.025; s.a -= 0.012; s.r += 0.3;
+    const sp = proj(s.x, s.y, s.z);
+    ctx.beginPath(); ctx.arc(sp.x, sp.y, s.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(180,195,215,${Math.max(0, s.a)})`; ctx.fill();
+    if (s.a <= 0) smokes.splice(i, 1);
+  }
+}
+function toggleShop(open) { document.getElementById('shop-modal').classList.toggle('open', open); }
+function togglePrinters(open) { document.getElementById('pr-modal').classList.toggle('open', open); }
+function buyPrinter(tierIdx, price) {
+  if (!destroyed && curTier === tierIdx) return alert("Этот майнер уже установлен!");
+  if (money < price) return alert("Недостаточно денег! Нужно $" + price);
+  money -= price; curTier = tierIdx; lvl = 1; stored = 0; temp = 30; bat = 100; broken = false; destroyed = false; isOn = true;
+  togglePrinters(false); saveGame(); updateUI();
+}
+function togglePower() { if (destroyed) return alert("Сначала купите новый майнер!"); isOn = !isOn; saveGame(); updateUI(); }
+const tgScript = document.createElement('script');
+tgScript.src = 'https://telegram.org' + '/js/telegram-web-app.js';
+tgScript.onload = () => {
+  if (window.Telegram && Telegram.WebApp) {
+    Telegram.WebApp.ready(); Telegram.WebApp.expand();
+    const u = Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user;
+    if (u) document.getElementById('tg-user').innerText = u.first_name + "  ZENTRIX";
+  }
+};
+document.head.appendChild(tgScript);
+
+async function buyBoost(key, starsPrice) {
+  if (boosts[key]) return;
+  const tg = window.Telegram && Telegram.WebApp;
+  if (!tg || !tg.openInvoice) {
+    boosts[key] = true;
+    const btn = document.getElementById('b-' + key); btn.innerText = "КУПЛЕНО"; btn.classList.add('owned');
+    saveGame(); updateUI();
+    return alert("Тест на ПК: буст активирован! (В Telegram спишется " + starsPrice + " )");
+  }
+  try {
+    const r = await fetch('/api/invoice', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: key, stars: starsPrice })
+    });
+    const data = await r.json();
+    if (data.ok && data.result) {
+      tg.openInvoice(data.result, function(status) {
+        if (status === 'paid') {
+          boosts[key] = true;
+          const btn = document.getElementById('b-' + key); btn.innerText = "КУПЛЕНО"; btn.classList.add('owned');
+          saveGame(); updateUI();
+        }
+      });
+    }
+  } catch (e) { alert("Ошибка связи с ботом для оплаты Stars"); }
+}
+function collectMoney() { if (destroyed || stored <= 0) return; playTone(880, 1320, 0.22, "triangle", 0.18); money += Math.floor(stored); stored = 0; saveGame(); updateUI(); }
+function repairPrinter() {
+  if (destroyed) return alert("Майнер сгорел! Купите новый в разделе  Майнеры.");
+  if (money < 200) return alert("Не хватает $200!");
+  playTone(320, 640, 0.25, "sine", 0.15); money -= 200; temp = 30; bat = 100; broken = false; saveGame(); updateUI();
+}
+function upgradePrinter() {
+  if (destroyed) return alert("Сначала купите новый майнер!");
+  const cost = 400 * lvl * (curTier + 1);
+  if (money < cost) return alert("Не хватает $" + cost);
+  playTone(440, 880, 0.25, "triangle", 0.15); money -= cost; lvl++; saveGame(); updateUI();
+}
+function updateUI() {
+  document.getElementById('money').innerText = money;
+  document.getElementById('stored').innerText = destroyed ? "---" : ("$" + Math.floor(stored));
+  const tEl = document.getElementById('temp');
+  tEl.innerText = destroyed ? "СГОРЕЛ" : (Math.floor(temp) + "C");
+  tEl.style.color = (destroyed || temp >= 80) ? "#ff4757" : (broken ? "#ffa502" : "#55f085");
+  document.getElementById('stat').innerText = destroyed ? "НЕТ ASIC" : (Math.floor(bat) + "%  " + (broken ? "СЛОМАН!" : "ОК"));
+  document.getElementById('lvl').innerText = lvl;
+  document.getElementById('upgCost').innerText = 400 * lvl * (curTier + 1);
+  const tb = document.getElementById('btn-tog');
+  tb.innerText = isOn ? " Майнер: ВКЛ" : " Майнер: ВЫКЛ";
+  tb.classList.toggle('off', !isOn);
+}
+setInterval(() => {
+  if (destroyed) return;
+  const t = TIERS.at(curTier); const mult = (1 + (lvl - 1) * 0.35) * (boosts.x2 ? 2 : 1);
+  if (isOn && bat > 0) {
+    stored += t.rate * mult; bat = Math.max(0, bat - 1.4);
+    if (!broken && Math.random() < t.breakP) { broken = true; playTone(600, 220, 0.3, "sawtooth", 0.18); }
+  }
+  const heatStep = broken ? (boosts.cool ? 2.2 : 4.5) : ((isOn && bat > 0) ? 0.4 : -0.8);
+  temp = Math.max(30, Math.min(100, temp + heatStep));
+  if (temp > 68) smokes.push({ x: (Math.random()-0.5)*0.9, y: -0.7, z: (Math.random()-0.5)*1.2, r: 8, a: 0.55 });
+  if (temp >= 100) {
+    if (boosts.ins) {
+      boosts.ins = false; const btn = document.getElementById('b-ins'); btn.innerText = "2 "; btn.classList.remove('owned');
+      temp = 30; broken = false; saveGame(); alert(" Защита сработала! ASIC спасён от сгорания!");
+    } else {
+      destroyed = true; stored = 0; isOn = false; playTone(140, 35, 0.7, "sawtooth", 0.35); saveGame();
+      alert(" ASIC-МАЙНЕР СГОРЕЛ ОТ ПЕРЕГРЕВА! Купите новый в магазине  Майнеры!");
+    }
+  }
+  updateUI();
+}, 1000);
+function loop() { if (!destroyed && isOn && !broken && bat > 0) fanAng += 0.22; if (!drag) rotY += 0.004; if (fanGain) fanGain.gain.value = (!destroyed && isOn && !broken && bat > 0) ? 0.045 : 0; render3D(); requestAnimationFrame(loop); }
+loadGame(); updateUI(); loop();
+</script>
+</body>
+</html>
